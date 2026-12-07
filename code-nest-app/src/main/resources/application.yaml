@@ -1,0 +1,175 @@
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 2000
+      mail.smtp.timeout: 2000
+      mail.smtp.writetimeout: 2000
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 7MB
+  application:
+    name: code-nest
+  task:
+    scheduling:
+      pool:
+        size: 4
+  docker:
+    compose:
+      # 应用以仓库根目录为工作目录运行（IDEA 默认如此，spring-boot:run 在 pom 中指定），按默认规则找到根目录的 compose.yaml
+      lifecycle-management: start-only
+  datasource:
+    hikari:
+      data-source-properties:
+        # 驱动在本地记录会话的 autocommit、只读状态，不再每个事务前后都查询或重复设置，
+        # 省掉 SELECT @@session.transaction_read_only 与多余的 SET autocommit 往返
+        useLocalSessionState: true
+        # 每条连接有界缓存 SQL 的解析结果，不缓存业务查询结果或权限状态。
+        cachePrepStmts: true
+        prepStmtCacheSize: 256
+        prepStmtCacheSqlLimit: 4096
+  testcontainers:
+    beans:
+      # 只影响测试与 TestQimuApplication：并行启动 Testcontainers 容器，总耗时取决于最慢的 ES
+      startup: parallel
+  rabbitmq:
+    publisher-confirm-type: correlated
+    # 没有队列绑定的消息退回给生产者，按发送失败处理
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        # 本地重试 3 次，间隔 1s、2s、4s；之后拒绝消息，转入死信队列
+        retry:
+          enabled: true
+          max-retries: 3
+          initial-interval: 1s
+          multiplier: 2
+          max-interval: 4s
+  flyway:
+    # 各模块独立编号（V1_、V2_……），允许低编号模块后补迁移
+    out-of-order: true
+
+management:
+  # 管理端点只在管理端口上提供，不经过 Sa-Token 鉴权，不能对外暴露
+  server:
+    address: 127.0.0.1
+    port: 8081
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,redis,rabbit,projection
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        ranking.projection.delay: true
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,counter-reconcile,search-rebuild
+
+server:
+  shutdown: graceful
+
+logging:
+  level:
+    org.springframework.web: INFO
+    com.echocyan.qimu: INFO
+  pattern:
+    level: '%5p [traceId=%X{traceId:-none}]'
+  logback:
+    rollingpolicy:
+      max-file-size: 20MB
+      max-history: 7
+      total-size-cap: 200MB
+
+feed:
+  # 粉丝数不低于它的作者是大 V：发文不推送到粉丝的收件箱，读 Feed 时从其发件箱拉取
+  big-author-threshold: 5000
+  # 限制每个读者的合并规模，不限制作者的粉丝数。
+  max-followings: 1000
+
+delivery:
+  enabled: true
+  batch-size: 500
+  scan-ms: 1000
+
+account-security:
+  login-per-minute: 10
+
+mq:
+  cleanup:
+    # 历史记录清理仅在明确配置后启用，不随启动自动删除。
+    sent-enabled: false
+
+hot:
+  # 热度 = (like·点赞 + favorite·收藏 + comment·评论 + view·浏览) / (发布小时数 + 2)^gravity
+  weight:
+    like: 3
+    favorite: 5
+    comment: 4
+    view: 0.1
+  gravity: 1.5
+
+rate-limit:
+  # 总开关，压测时关闭
+  enabled: true
+  # 可信代理的 IP（如 Nginx），只有来自它们的请求才读取 X-Forwarded-For；默认不信任任何代理
+  trusted-proxies: [ ]
+  # 限流规则，接口上的 @RateLimit 按名字引用；多个接口引用同一个名字时共用额度
+  rules:
+    email-request-per-minute: { limit: 3, window: 1m, dimension: USER }
+    password-reset-request-per-minute: { limit: 3, window: 1m, dimension: IP }
+    email-confirm-per-minute: { limit: 20, window: 1m, dimension: IP }
+    image-upload-per-minute: { limit: 10, window: 1m, dimension: USER }
+    report-per-minute: { limit: 10, window: 1m, dimension: USER }
+    register-per-hour: { limit: 5, window: 1h, dimension: IP }
+    login-per-minute: { limit: 10, window: 1m, dimension: IP }
+    search-per-minute: { limit: 60, window: 1m, dimension: IP }
+    publish-per-hour: { limit: 10, window: 1h, dimension: USER }
+    # 评论与回复共用
+    comment-per-minute: { limit: 10, window: 1m, dimension: USER }
+    comment-per-day: { limit: 200, window: 1d, dimension: USER }
+    # 点赞、收藏及其取消共用
+    like-favorite-per-minute: { limit: 60, window: 1m, dimension: USER }
+    # 关注与取关共用
+    follow-per-minute: { limit: 30, window: 1m, dimension: USER }
+    password-change-per-minute: { limit: 5, window: 1m, dimension: USER }
+    session-revoke-per-minute: { limit: 10, window: 1m, dimension: USER }
+
+sa-token:
+  # 请求头为 Authorization: Bearer <uuid>
+  token-name: Authorization
+  token-prefix: Bearer
+  token-style: uuid
+  timeout: 604800
+  active-timeout: -1
+  is-concurrent: true
+  is-share: false
+  is-read-cookie: false
+  is-read-body: false
+  is-print: false
+  max-login-count: 20
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

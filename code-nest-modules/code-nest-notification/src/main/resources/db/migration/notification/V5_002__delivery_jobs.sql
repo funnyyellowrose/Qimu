@@ -1,0 +1,28 @@
+-- 首次发布任务保存独立进度；新通知类型沿用原唯一去重键。
+CREATE TABLE notification_delivery_job (
+    id BIGINT NOT NULL PRIMARY KEY,
+    article_id BIGINT NOT NULL,
+    author_id BIGINT NOT NULL,
+    publish_revision BIGINT NOT NULL,
+    channel VARCHAR(16) NOT NULL DEFAULT 'IN_APP',
+    published_at DATETIME(6) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+    cursor_id BIGINT NOT NULL DEFAULT 0,
+    upper_id BIGINT NOT NULL,
+    processed BIGINT NOT NULL DEFAULT 0,
+    delivered BIGINT NOT NULL DEFAULT 0,
+    skipped BIGINT NOT NULL DEFAULT 0,
+    attempts INT NOT NULL DEFAULT 0,
+    next_attempt_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    owner VARCHAR(64) NULL,
+    lease_until DATETIME(6) NULL,
+    fence BIGINT NOT NULL DEFAULT 0,
+    pause_requested BOOLEAN NOT NULL DEFAULT FALSE,
+    last_error VARCHAR(128) NULL,
+    completed_at DATETIME(6) NULL,
+    created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    UNIQUE KEY uk_delivery_publication(article_id,publish_revision,channel),
+    KEY idx_delivery_due(status,next_attempt_at,id),
+    KEY idx_delivery_lease(status,lease_until,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

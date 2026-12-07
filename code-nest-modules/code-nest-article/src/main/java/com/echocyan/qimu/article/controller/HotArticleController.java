@@ -1,0 +1,42 @@
+package com.echocyan.qimu.article.controller;
+
+import cn.dev33.satoken.annotation.SaIgnore;
+import com.echocyan.qimu.article.api.ArticleItem;
+import com.echocyan.qimu.article.service.HotArticleService;
+import com.echocyan.qimu.common.result.PageResult;
+import com.echocyan.qimu.common.result.Result;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 热门文章控制器。
+ */
+@Tag(name = "热榜")
+@RestController
+@RequestMapping("/hot-articles")
+@RequiredArgsConstructor
+public class HotArticleController {
+
+    private final HotArticleService hotArticleService;
+
+    /**
+     * 分页查询热门文章榜单。
+     *
+     * @param page 页码（默认 1，上限为 {@value HotArticleService#MAX_PAGE}）
+     * @return 热门文章分页结果
+     */
+    @SaIgnore
+    @Operation(summary = "热榜", description = "综合互动与发布时间的 Top 100，约每 5 分钟更新；每页 20 条，最多 5 页")
+    @GetMapping
+    public Result<PageResult<ArticleItem>> page(
+            @RequestParam(defaultValue = "1") @Min(1) @Max(HotArticleService.MAX_PAGE) int page) {
+        return Result.ok(hotArticleService.page(page));
+    }
+}

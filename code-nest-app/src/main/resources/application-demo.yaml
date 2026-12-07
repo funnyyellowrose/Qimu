@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    hikari:
+      connection-timeout: 3000
+      validation-timeout: 2000
+  data:
+    redis:
+      connect-timeout: 2s
+      timeout: 2s
+  rabbitmq:
+    connection-timeout: 3s
+logging:
+  level:
+    root: INFO
+    org.springframework: INFO

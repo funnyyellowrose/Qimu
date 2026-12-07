@@ -1,0 +1,17 @@
+services:
+  objects:
+    image: docker.m.daocloud.io/chrislusf/seaweedfs:3.85@sha256:49312939c00c01e5ee6afbd7d728b18027821d3764c35a797a72acd4fdf3296a
+    command: ["server", "-s3", "-s3.port=9000", "-s3.config=/etc/s3.json", "-dir=/data", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-volume.max=4", "-master.volumeSizeLimitMB=256"]
+    ports: ["127.0.0.1:9000:9000"]
+    volumes:
+      - objects-data:/data
+      - ${CODE_NEST_S3_CONFIG:?run node scripts/configure-local-features.mjs first}:/etc/s3.json:ro
+  mail:
+    image: docker.m.daocloud.io/axllent/mailpit:v1.27.8@sha256:6abc8e633df15eaf785cfcf38bae48e66f64beecdc03121e249d0f9ec15f0707
+    environment:
+      MP_DATABASE: /data/mailpit.db
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+    volumes: ["mail-data:/data"]
+volumes:
+  objects-data:
+  mail-data:

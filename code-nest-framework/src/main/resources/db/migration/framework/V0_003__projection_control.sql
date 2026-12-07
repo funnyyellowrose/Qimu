@@ -1,0 +1,17 @@
+CREATE TABLE projection_control (
+    id INT PRIMARY KEY,
+    state VARCHAR(20) NOT NULL DEFAULT 'RUNNING',
+    phase VARCHAR(20) NOT NULL DEFAULT 'IDLE',
+    epoch BIGINT NOT NULL DEFAULT 0,
+    recovery_id BIGINT NOT NULL DEFAULT 0,
+    initialized BOOLEAN NOT NULL DEFAULT FALSE,
+    started_at DATETIME(3) NULL,
+    updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB;
+INSERT INTO projection_control(id) VALUES(1);
+CREATE TABLE projection_instance (
+    instance_id VARCHAR(36) PRIMARY KEY,
+    active BOOLEAN NOT NULL DEFAULT TRUE,
+    acknowledged BIGINT NOT NULL DEFAULT -1,
+    heartbeat_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)
+) ENGINE=InnoDB;
